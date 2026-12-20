@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<!-- =============================================
+     FLUX – personal budget web app (Hebrew, RTL)
+     Vanilla HTML/CSS/JS · data stays in localStorage
+     ============================================= -->
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flux – ניהול תקציב אישי</title>
+  <meta name="description" content="Flux – אפליקציה לניהול תקציב אישי: ייבוא חכם מהבנק ומכרטיס האשראי, זיהוי תשלומים, סיווג AI ותובנות פיננסיות. כל הנתונים נשמרים בדפדפן שלך." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- Sidebar Navigation -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">💰</div>
+      <div class="logo-wrap">
+        <span class="logo-text">Flux</span>
+        <span class="logo-tagline">הכסף שלך, בזרימה</span>
+      </div>
+    </div>
+    <nav class="sidebar-nav">
+      <button class="nav-btn active" id="nav-dashboard" data-tab="dashboard">
+        <span class="nav-icon">📊</span>
+        <span>לוח בקרה</span>
+      </button>
+      <button class="nav-btn" id="nav-income" data-tab="income">
+        <span class="nav-icon">📈</span>
+        <span>הכנסות</span>
+      </button>
+      <button class="nav-btn" id="nav-expenses" data-tab="expenses">
+        <span class="nav-icon">📉</span>
+        <span>הוצאות</span>
+      </button>
+      <button class="nav-btn" id="nav-fixed" data-tab="fixed">
+        <span class="nav-icon">📌</span>
+        <span>הוצאות קבועות</span>
+      </button>
+
+      <button class="nav-btn nav-btn-insights" id="nav-insights" data-tab="insights">
+        <span class="nav-icon">🧠</span>
+        <span>תובנות חכמות</span>
+        <span class="nav-badge">AI</span>
+      </button>
+
+      <button class="nav-btn" id="nav-settings" data-tab="settings">
+        <span class="nav-icon">⚙️</span>
+        <span>הגדרות</span>
+      </button>
+    </nav>
+    <div class="sidebar-footer">
+      <button class="btn-export" id="btn-export" title="ייצא נתונים">⬇️ ייצא JSON</button>
+      <label class="btn-import" for="import-file" title="ייבא נתונים">⬆️ ייבא JSON
+        <input type="file" id="import-file" accept=".json" style="display:none" />
+      </label>
+    </div>
+  </aside>
+
+  <!-- Mobile hamburger -->
+  <button class="hamburger" id="hamburger" aria-label="פתח תפריט">☰</button>
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+
+  <!-- Main Content -->
+  <main class="main-content">
+
+    <!-- ===== DASHBOARD TAB ===== -->
+    <section class="tab-content active" id="tab-dashboard">
+      <div class="page-header">
+        <h1>לוח בקרה</h1>
+        <div class="month-picker-wrap">
+          <label for="dashboard-month">חודש:</label>
+          <input type="month" id="dashboard-month" />
+        </div>
+      </div>
+
+      <!-- Empty state: shown only when there is no data at all -->
+      <div class="demo-cta hidden" id="dash-empty">
+        <div class="demo-cta-text">
+          <strong>👋 ברוך הבא ל-Flux!</strong>
+          <span>עדיין אין נתונים. אפשר להתחיל להזין הכנסות והוצאות, או לטעון נתוני דמו כדי לראות את לוח הבקרה והתובנות מיד.</span>
+        </div>
+        <button class="btn-primary" id="btn-load-demo-dash">🧪 טען נתוני דמו</button>
+      </div>
+
+      <!-- Summary cards -->
+      <div class="cards-grid">
+        <div class="card card-income" id="card-total-income">
+          <div class="card-label">סה״כ הכנסות</div>
+          <div class="card-value" id="dash-income">₪0</div>
+          <div class="card-icon">📈</div>
+        </div>
+        <div class="card card-expense" id="card-total-expense">
+          <div class="card-label">הוצאות חד-פעמיות</div>
+          <div class="card-value" id="dash-expense">₪0</div>
+          <div class="card-icon">📉</div>
+        </div>
+        <div class="card card-fixed" id="card-total-fixed">
+          <div class="card-label">הוצאות קבועות</div>
+          <div class="card-value" id="dash-fixed">₪0</div>
+          <div class="card-icon">📌</div>
+        </div>
+        <div class="card card-savings" id="card-savings-goal">
+          <div class="card-label">יעד חיסכון חודשי</div>
+          <div class="card-value" id="dash-savings-goal">₪0</div>
+          <div class="card-icon">🎯</div>
+        </div>
+      </div>
+
+      <!-- Available money banner -->
+      <div class="available-banner" id="available-banner">
+        <div class="available-label">כסף זמין להוצאה החודש</div>
+        <div class="available-amount" id="dash-available">₪0</div>
+        <div class="available-sub" id="dash-available-sub"></div>
+      </div>
+
+      <!-- Weekly & Daily tracker cards -->
+      <div class="tracker-note hidden" id="tracker-note">📅 התקציב השבועי והיומי זמין רק לחודש הנוכחי</div>
+      <div class="tracker-grid" id="tracker-grid">
+        <div class="tracker-card tracker-weekly">
+          <div class="tracker-header">
+            <span class="tracker-icon">📅</span>
+            <span class="tracker-label">תקציב שבועי נותר</span>
+          </div>
+          <div class="tracker-value" id="dash-weekly">₪0</div>
+          <div class="tracker-sub" id="dash-weekly-sub"></div>
+        </div>
+        <div class="tracker-card tracker-daily">
+          <div class="tracker-header">
+            <span class="tracker-icon">☀️</span>
+            <span class="tracker-label">תקציב יומי גמיש</span>
+          </div>
+          <div class="tracker-value" id="dash-daily">₪0</div>
+          <div class="tracker-sub" id="dash-daily-sub"></div>
+        </div>
+      </div>
+
+      <!-- Progress bar -->
+      <div class="progress-section">
+        <div class="progress-header">
+          <span>שימוש בתקציב</span>
+          <span id="progress-pct">0%</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div class="progress-bar-fill" id="progress-fill"></div>
+        </div>
+      </div>
+
+      <!-- Recent transactions -->
+      <div class="recent-section">
+        <h2 class="section-title">עסקאות אחרונות</h2>
+        <div class="recent-list" id="recent-list">
+          <div class="empty-state">אין עסקאות בחודש זה</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== INCOME TAB ===== -->
+    <section class="tab-content" id="tab-income">
+      <div class="page-header">
+        <h1>הכנסות</h1>
+      </div>
+
+      <div class="form-card">
+        <h2 class="form-title" id="income-form-title">הוסף הכנסה</h2>
+        <form id="income-form" autocomplete="off">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="income-amount">סכום (₪)</label>
+              <input type="number" id="income-amount" placeholder="0.00" min="0" step="0.01" required />
+            </div>
+            <div class="form-group">
+              <label for="income-date">חודש</label>
+              <input type="month" id="income-date" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="income-desc">תיאור</label>
+            <input type="text" id="income-desc" placeholder="למשל: משכורת, פרילנס..." required />
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn-primary" id="income-submit-btn">+ הוסף הכנסה</button>
+            <button type="button" class="btn-secondary hidden" id="income-cancel-btn">ביטול</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="list-section">
+        <div class="list-header">
+          <h2 class="section-title">כל ההכנסות</h2>
+          <div class="filter-wrap">
+            <label for="income-filter-month">סנן לפי חודש:</label>
+            <input type="month" id="income-filter-month" />
+          </div>
+        </div>
+        <div class="transactions-list" id="income-list">
+          <div class="empty-state">עדיין לא הוספת הכנסות</div>
+        </div>
+        <div class="list-total" id="income-list-total"></div>
+      </div>
+    </section>
+
+    <!-- ===== EXPENSES TAB ===== -->
+    <section class="tab-content" id="tab-expenses">
+      <div class="page-header">
+        <h1>הוצאות</h1>
+      </div>
+
+      <!-- ── Mode tabs ── -->
+      <div class="exp-mode-tabs">
+        <button class="exp-mode-tab active" data-mode="single">✏️ הזנה בודדת</button>
+        <button class="exp-mode-tab" data-mode="grid">📋 הזנה מרובה</button>
+        <button class="exp-mode-tab" data-mode="import">🤖 ייבוא חכם</button>
+      </div>
+
+      <!-- ── Panel 1: Single entry (existing form) ── -->
+      <div class="exp-panel active" id="exp-panel-single">
+        <div class="form-card">
+          <h2 class="form-title" id="expense-form-title">הוסף הוצאה</h2>
+          <form id="expense-form" autocomplete="off">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="expense-amount">סכום (₪)</label>
+                <input type="number" id="expense-amount" placeholder="0.00" min="0" step="0.01" required />
+              </div>
+              <div class="form-group">
+                <label for="expense-date">תאריך</label>
+                <input type="date" id="expense-date" required />
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="expense-merchant">מקום רכישה</label>
+              <input type="text" id="expense-merchant" placeholder="למשל: רמי לוי, שוקו..." required />
+            </div>
+            <div class="form-group">
+              <label for="expense-category">קטגוריה (אופציונלי)</label>
+              <select id="expense-category">
+                <option value="">-- ללא קטגוריה --</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="expense-note">הערה (אופציונלי)</label>
+              <input type="text" id="expense-note" placeholder="הערה נוספת..." />
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary danger" id="expense-submit-btn">+ הוסף הוצאה</button>
+              <button type="button" class="btn-secondary hidden" id="expense-cancel-btn">ביטול</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- ── Panel 2: Bulk grid ── -->
+      <div class="exp-panel" id="exp-panel-grid">
+        <div class="form-card">
+          <div class="bulk-grid-header">
+            <h2 class="form-title">הזנה מרובה</h2>
+            <span class="bulk-grid-hint">💡 הקלד תיאור ולחץ Tab — הסוכן יסווג אוטומטית</span>
+          </div>
+          <div class="bulk-grid-wrap">
+            <table class="bulk-grid-table" id="bulk-grid-table">
+              <thead>
+                <tr>
+                  <th>תאריך</th>
+                  <th>סכום (₪)</th>
+                  <th>מקום / תיאור</th>
+                  <th>קטגוריה</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="bulk-grid-body">
+                <!-- rows injected by JS -->
+              </tbody>
+            </table>
+          </div>
+          <div class="bulk-grid-actions">
+            <button class="btn-secondary" id="btn-add-bulk-row">+ הוסף שורה</button>
+            <button class="btn-primary danger" id="btn-save-bulk">💾 שמור את כל ההוצאות</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Panel 3: Smart import ── -->
+      <div class="exp-panel" id="exp-panel-import">
+        <div class="form-card">
+          <div class="import-header">
+            <h2 class="form-title">🤖 ייבוא חכם</h2>
+            <p class="import-subtitle">גרור קובץ CSV או Excel מהבנק / חברת האשראי. הסוכן יזהה את העמודות, ינקה את הנתונים ויסווג אוטומטית.</p>
+          </div>
+
+          <!-- Drop zone -->
+          <div class="dropzone" id="dropzone">
+            <div class="dropzone-inner">
+              <div class="dropzone-icon">📂</div>
+              <div class="dropzone-title">גרור קובץ לכאן</div>
+              <div class="dropzone-sub">CSV או Excel (.xlsx) מכל בנק או חברת אשראי</div>
+              <label class="btn-secondary dropzone-browse" for="import-file-input">או בחר קובץ</label>
+              <input type="file" id="import-file-input" accept=".csv,.xlsx,.xls" style="display:none" />
+            </div>
+          </div>
+
+          <!-- Agent status (shown during processing) -->
+          <div class="agent-status hidden" id="agent-status">
+            <div class="agent-spinner"></div>
+            <div class="agent-status-text" id="agent-status-text">הסוכן מנקה ומנתח את הנתונים...</div>
+          </div>
+
+          <!-- Preview grid (shown after processing) -->
+          <div class="preview-section hidden" id="preview-section">
+            <div class="preview-header">
+              <h3 class="preview-title">תצוגה מקדימה — <span id="preview-count">0</span> שורות</h3>
+              <p class="preview-hint">בדוק את הסיווגים. תיקון ידני ילמד את הסוכן לפעמים הבאות.</p>
+            </div>
+            <div class="preview-grid-wrap">
+              <table class="preview-grid-table" id="preview-grid-table">
+                <thead>
+                  <tr>
+                    <th>תאריך</th>
+                    <th>תיאור מקורי</th>
+                    <th>תיאור מנוקה</th>
+                    <th>סכום</th>
+                    <th>קטגוריה</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="preview-grid-body"></tbody>
+              </table>
+            </div>
+            <div class="preview-actions">
+              <button class="btn-secondary" id="btn-cancel-import">❌ בטל</button>
+              <button class="btn-primary" id="btn-confirm-import">✅ אשר והזן למערכת (<span id="preview-confirm-count">0</span>)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Expense list (shared, always visible) ── -->
+      <div class="list-section">
+        <div class="list-header">
+          <h2 class="section-title">כל ההוצאות</h2>
+          <div class="filter-wrap">
+            <label for="expense-filter-month">סנן לפי חודש:</label>
+            <input type="month" id="expense-filter-month" />
+          </div>
+        </div>
+        <div class="transactions-list" id="expense-list">
+          <div class="empty-state">עדיין לא הוספת הוצאות</div>
+        </div>
+        <div class="list-total" id="expense-list-total"></div>
+      </div>
+    </section>
+
+
+    <!-- ===== FIXED EXPENSES TAB ===== -->
+    <section class="tab-content" id="tab-fixed">
+      <div class="page-header">
+        <h1>הוצאות קבועות</h1>
+      </div>
+
+      <div class="info-banner">
+        💡 הוצאות קבועות מחושבות אוטומטית בכל חודש ומפחיתות מהתקציב הזמין שלך.
+      </div>
+
+      <div class="form-card">
+        <h2 class="form-title" id="fixed-form-title">הוסף הוצאה קבועה</h2>
+        <form id="fixed-form" autocomplete="off">
+          <input type="hidden" id="fixed-edit-id" />
+          <div class="form-group">
+              <label for="fixed-amount">סכום חודשי (₪)</label>
+              <input type="number" id="fixed-amount" placeholder="0.00" min="0" step="0.01" required />
+            </div>
+          <div class="form-group">
+            <label for="fixed-category">קטגוריה</label>
+            <select id="fixed-category">
+              <option value="">-- בחר קטגוריה --</option>
+            </select>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn-primary" id="fixed-submit-btn">+ הוסף הוצאה קבועה</button>
+            <button type="button" class="btn-secondary hidden" id="fixed-cancel-btn">ביטול</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="list-section">
+        <h2 class="section-title">רשימת הוצאות קבועות</h2>
+        <div class="transactions-list" id="fixed-list">
+          <div class="empty-state">עדיין לא הוספת הוצאות קבועות</div>
+        </div>
+        <div class="list-total" id="fixed-list-total"></div>
+      </div>
+
+      <!-- Categories management – embedded in fixed expenses -->
+      <div class="section-divider"></div>
+      <div class="form-card">
+        <h2 class="form-title">🏷️ ניהול קטגוריות</h2>
+        <form id="category-form" autocomplete="off">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="cat-name">שם הקטגוריה</label>
+              <input type="text" id="cat-name" placeholder="למשל: דיור, דלק, ביטוח..." required />
+            </div>
+            <div class="form-group">
+              <label for="cat-color">צבע</label>
+              <input type="color" id="cat-color" value="#6366f1" />
+            </div>
+            <div class="form-group">
+              <label for="cat-icon">אייקון (אמוג'י)</label>
+              <input type="text" id="cat-icon" placeholder="🏠" maxlength="2" />
+            </div>
+          </div>
+          <button type="submit" class="btn-primary">+ הוסף קטגוריה</button>
+        </form>
+        <div class="categories-grid" id="categories-list" style="margin-top:1.25rem">
+          <div class="empty-state">עדיין לא הוספת קטגוריות</div>
+        </div>
+      </div>
+    </section>
+
+
+
+    <!-- ===== SETTINGS TAB ===== -->
+    <section class="tab-content" id="tab-settings">
+      <div class="page-header">
+        <h1>הגדרות</h1>
+      </div>
+
+      <div class="form-card">
+        <h2 class="form-title">🎯 יעד חיסכון חודשי</h2>
+        <div class="form-group">
+          <label for="savings-goal">סכום חיסכון חודשי (₪)</label>
+          <input type="number" id="savings-goal" placeholder="0.00" min="0" step="0.01" />
+        </div>
+
+        <h2 class="form-title" style="margin-top:1.5rem">🏁 יעד חיסכון ארוך טווח</h2>
+        <div class="form-group">
+          <label for="goal-name">שם היעד</label>
+          <input type="text" id="goal-name" placeholder="למשל: חופשה, קרן חירום, רכב..." maxlength="60" />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="goal-amount">סכום היעד (₪)</label>
+            <input type="number" id="goal-amount" placeholder="0.00" min="0" step="0.01" />
+          </div>
+          <div class="form-group">
+            <label for="goal-date">תאריך יעד (חודש)</label>
+            <input type="month" id="goal-date" />
+          </div>
+        </div>
+        <button class="btn-primary" id="save-settings-btn">💾 שמור הגדרות</button>
+      </div>
+
+      <div class="form-card">
+        <h2 class="form-title">✨ הגדרת AI Advisor</h2>
+        <div class="info-banner" style="margin-bottom:1rem">
+          🔑 הכנס מפתח Gemini API האישי שלך. המפתח נשמר בדפדפן שלך בלבד ונשלח ישירות מהדפדפן ל-Google בלבד, בזמן ניתוח או סיווג.
+          לקבלת מפתח בחינם: <a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--clr-accent)">Google AI Studio</a>
+        </div>
+        <div class="form-group">
+          <label for="gemini-api-key">Gemini API Key</label>
+          <div style="display:flex;gap:0.5rem;align-items:center">
+            <input type="password" id="gemini-api-key" placeholder="הדבק כאן את המפתח שלך" autocomplete="off" style="flex:1" />
+            <button type="button" id="toggle-key-vis" class="btn-secondary" style="margin-top:0;padding:0.65rem 0.8rem;flex-shrink:0" title="הצג/הסתר">👁️</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:0.75rem;flex-wrap:wrap">
+          <button class="btn-primary" id="save-api-key-btn">💾 שמור מפתח</button>
+          <button class="btn-secondary" id="test-api-key-btn" style="margin-top:0.5rem">🔍 בדוק מפתח</button>
+        </div>
+        <div id="key-test-result" style="margin-top:0.75rem"></div>
+      </div>
+
+      <div class="form-card">
+        <h2 class="form-title">🧪 נתוני דמו</h2>
+        <p style="color: var(--clr-text-muted); margin-bottom: 1rem; font-size: 0.9rem;">
+          טוען 3 חודשים של נתונים פיקטיביים (הכנסות, הוצאות, הוצאות קבועות, תשלומים ויעד חיסכון), כשהחודש האחרון הוא החודש הנוכחי.
+          פעולה זו תדרוס את כל הנתונים הקיימים – מומלץ לייצא גיבוי JSON קודם.
+        </p>
+        <button class="btn-secondary" id="btn-load-demo-settings">🧪 טען נתוני דמו</button>
+      </div>
+
+      <div class="form-card danger-zone">
+        <h2 class="form-title" style="color: var(--clr-danger)">⚠️ אזור מסוכן</h2>
+        <p style="color: var(--clr-text-muted); margin-bottom: 1rem;">מחיקת כל הנתונים היא פעולה בלתי הפיכה!</p>
+        <button class="btn-danger" id="clear-data-btn">🗑️ מחק את כל הנתונים</button>
+      </div>
+    </section>
+
+    <!-- ===== INSIGHTS TAB ===== -->
+    <section class="tab-content" id="tab-insights">
+      <div class="page-header">
+        <h1>🧠 תובנות פיננסיות חכמות</h1>
+        <div class="insights-run-all">
+          <button class="btn-primary" id="btn-run-all-insights" style="gap:0.5rem;display:flex;align-items:center">
+            <span>✨</span><span>נתח הכל</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Inner tab bar -->
+      <div class="insights-tabs-bar">
+        <button class="ins-tab active" data-ins="burn">🔥 קצב הוצאות</button>
+        <button class="ins-tab" data-ins="split">📊 גמיש vs. קשיח</button>
+        <button class="ins-tab" data-ins="goals">🎯 התקדמות ליעדים</button>
+        <button class="ins-tab" data-ins="invest">💹 פוטנציאל השקעה</button>
+        <button class="ins-tab" data-ins="creep">📈 זליגת הוצאות</button>
+      </div>
+
+      <!-- Tab panels -->
+
+      <!-- 1: Burn Rate -->
+      <div class="ins-panel active" id="ins-panel-burn">
+        <div class="ins-card">
+          <div class="ins-card-header">
+            <span class="ins-icon ins-icon-burn">🔥</span>
+            <div>
+              <h2 class="ins-title">קצב הוצאות (Burn Rate)</h2>
+              <p class="ins-subtitle">האם הקצב הנוכחי ישרוף את התקציב לפני סוף החודש?</p>
+            </div>
+            <button class="ins-analyze-btn" data-ins="burn" id="btn-analyze-burn">נתח ↗</button>
+          </div>
+          <div class="ins-result" id="ins-result-burn">
+            <div class="ins-placeholder">לחץ על <strong>נתח</strong> כדי לקבל ניתוח בזמן אמת</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2: Commitments vs Flexibility -->
+      <div class="ins-panel" id="ins-panel-split">
+        <div class="ins-card">
+          <div class="ins-card-header">
+            <span class="ins-icon ins-icon-split">📊</span>
+            <div>
+              <h2 class="ins-title">התחייבויות מול גמישות</h2>
+              <p class="ins-subtitle">כמה מההכנסה "נעול" מראש?</p>
+            </div>
+            <button class="ins-analyze-btn" data-ins="split" id="btn-analyze-split">נתח ↗</button>
+          </div>
+          <div class="ins-split-bars" id="ins-split-bars">
+            <div class="ins-bar-row">
+              <span class="ins-bar-label">קשיח (מחויב)</span>
+              <div class="ins-bar-track"><div class="ins-bar-fill ins-bar-rigid" id="ins-bar-rigid" style="width:0%"></div></div>
+              <span class="ins-bar-pct" id="ins-pct-rigid">—</span>
+            </div>
+            <div class="ins-bar-row">
+              <span class="ins-bar-label">גמיש (בחירה)</span>
+              <div class="ins-bar-track"><div class="ins-bar-fill ins-bar-flex" id="ins-bar-flex" style="width:0%"></div></div>
+              <span class="ins-bar-pct" id="ins-pct-flex">—</span>
+            </div>
+          </div>
+          <div class="ins-result" id="ins-result-split">
+            <div class="ins-placeholder">לחץ על <strong>נתח</strong> כדי לקבל ניתוח בזמן אמת</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3: Goals Progress -->
+      <div class="ins-panel" id="ins-panel-goals">
+        <div class="ins-card">
+          <div class="ins-card-header">
+            <span class="ins-icon ins-icon-goals">🎯</span>
+            <div>
+              <h2 class="ins-title">התקדמות ליעדים</h2>
+              <p class="ins-subtitle" id="ins-goals-subtitle">הגדר יעד חיסכון במסך ההגדרות כדי לקבל ניתוח</p>
+            </div>
+            <button class="ins-analyze-btn" data-ins="goals" id="btn-analyze-goals">נתח ↗</button>
+          </div>
+          <div class="ins-progress-section" id="ins-progress-section">
+            <div class="ins-progress-label">
+              <span>חיסכון שנצבר החודש</span>
+              <span id="ins-goal-pct">—</span>
+            </div>
+            <div class="ins-progress-track">
+              <div class="ins-progress-fill" id="ins-goal-fill" style="width:0%"></div>
+            </div>
+          </div>
+          <div class="ins-result" id="ins-result-goals">
+            <div class="ins-placeholder">לחץ על <strong>נתח</strong> כדי לקבל ניתוח בזמן אמת</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4: Investment Potential -->
+      <div class="ins-panel" id="ins-panel-invest">
+        <div class="ins-card">
+          <div class="ins-card-header">
+            <span class="ins-icon ins-icon-invest">💹</span>
+            <div>
+              <h2 class="ins-title">פוטנציאל השקעה</h2>
+              <p class="ins-subtitle">כמה ניתן להשקיע מדי חודש?</p>
+            </div>
+            <button class="ins-analyze-btn" data-ins="invest" id="btn-analyze-invest">נתח ↗</button>
+          </div>
+          <div class="ins-highlight-amount" id="ins-invest-amount">₪—</div>
+          <div class="ins-result" id="ins-result-invest">
+            <div class="ins-placeholder">לחץ על <strong>נתח</strong> כדי לקבל ניתוח בזמן אמת</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5: Lifestyle Creep -->
+      <div class="ins-panel" id="ins-panel-creep">
+        <div class="ins-card">
+          <div class="ins-card-header">
+            <span class="ins-icon ins-icon-creep">📈</span>
+            <div>
+              <h2 class="ins-title">זיהוי זליגת הוצאות</h2>
+              <p class="ins-subtitle">האם ההוצאות הגמישות עולות בהדרגה?</p>
+            </div>
+            <button class="ins-analyze-btn" data-ins="creep" id="btn-analyze-creep">נתח ↗</button>
+          </div>
+          <div class="ins-result" id="ins-result-creep">
+            <div class="ins-placeholder">לחץ על <strong>נתח</strong> כדי לקבל ניתוח בזמן אמת</div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- Toast notification -->
+  <div class="toast" id="toast"></div>
+
+  <!-- Confirm Dialog -->
+  <div class="modal-overlay hidden" id="modal-overlay">
+    <div class="modal-box">
+      <p class="modal-text" id="modal-text"></p>
+      <div class="modal-actions">
+        <button class="btn-danger" id="modal-confirm">אישור</button>
+        <button class="btn-secondary" id="modal-cancel">ביטול</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CSV / Excel parsers for smart import -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <!-- Fake demo data for the "טען נתוני דמו" button (optional – the app works without it) -->
+  <script src="sample-data/demo-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
